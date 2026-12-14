@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Barber King · Tarjeta de fidelidad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f1a2e;--panel:#17233b;--line:#2a3a5a;--red:#d62839;--paper:#f5f1e8;--mut:#9aa7c0;--ok:#3ecf8e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--paper);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+body::before{content:"";display:block;height:10px;background:repeating-linear-gradient(135deg,var(--red) 0 14px,var(--paper) 14px 28px,#2b59c3 28px 42px)}
+[hidden]{display:none!important}
+.wrap{max-width:460px;margin:0 auto;padding:22px 16px 48px}
+.wrap.wide{max-width:900px}
+.logo{font:32px/1 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:6px 0 18px}
+.logo b{color:var(--red);font-weight:400}
+.top{display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+h2{font:26px/1.1 Anton,Impact,sans-serif;letter-spacing:.03em;margin:0 0 14px;font-weight:400}
+.m{color:var(--mut);margin:6px 0}
+.err{color:#ff8c96;min-height:1.3em;margin:8px 0 0}
+label{display:grid;gap:6px;margin-bottom:14px;font-weight:600}
+label small{font-weight:400;color:var(--mut)}
+input{width:100%;font:inherit;font-size:18px;padding:14px;border-radius:10px;border:2px solid var(--line);background:var(--ink);color:var(--paper)}
+input:focus,button:focus-visible{outline:3px solid #6f9bff;outline-offset:1px}
+.b,.g,.t{font:inherit;font-weight:700;border-radius:10px;border:0;cursor:pointer;padding:14px 18px}
+.b{width:100%;background:var(--red);color:#fff;font-size:18px}
+.b:active{transform:translateY(1px)}
+.g{background:transparent;color:var(--paper);border:2px solid var(--line);padding:8px 14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.t{background:var(--panel);color:var(--mut);padding:10px 14px}
+.t.on{background:var(--paper);color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qrbox{background:#fff;padding:14px;border-radius:12px;margin:18px auto 8px;max-width:300px}
+.qrbox svg{width:100%;height:auto;display:block}
+#st{text-align:center;font-weight:700}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.chips span{background:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px}
+.tw{overflow-x:auto;margin:10px 0 14px}
+table{border-collapse:collapse;width:100%;min-width:520px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:18px 0}
+.s{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;color:var(--mut);font-weight:700}
+.s.on{border:3px solid var(--red);color:var(--red);font-size:24px;transform:rotate(-12deg)}
+.s.new{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(2.2) rotate(20deg);opacity:0}}
+.win{background:var(--red);border-radius:10px;padding:12px 14px;font-weight:700;margin-top:6px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.s.new{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+// ===== CONFIGURACIÓN: pega aquí los datos de tu proyecto Supabase =====
+const SB_URL = 'https://TU-PROYECTO.supabase.co';
+const SB_KEY = 'TU_CLAVE_PUBLICA_ANON';
+// =======================================================================
+
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = null, tab = 'qr', T;
+try { S = JSON.parse(localStorage.getItem('bk_s')); } catch (e) {}
+
+async function api(fn, args = {}) {
+  const h = {'Content-Type': 'application/json', apikey: SB_KEY};
+  if (SB_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SB_KEY;
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {method: 'POST', headers: h, body: JSON.stringify(args)});
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(d?.message || 'Sin conexión. Intenta de nuevo');
+  return d;
+}
+const run = async f => {
+  try { await f(); }
+  catch (e) {
+    if (/Sesión vencida/.test(e.message)) { S = null; localStorage.removeItem('bk_s'); route(); }
+    alert(e.message);
+  }
+};
+const shell = inner => `<main class="wrap"><div class="logo">Barber <b>King</b></div><section class="card">${inner}</section></main>`;
+
+function route() {
+  clearInterval(T);
+  const h = location.hash, m = h.match(/^#\/c\/(\w+)/);
+  if (m) return clienteView(m[1]);
+  if (h === '#/tarjeta') return miTarjeta();
+  S ? staffView() : loginView();
+}
+addEventListener('hashchange', route);
+
+/* ---------------- CLIENTE ---------------- */
+function tarjeta(r, nuevoSello) {
+  const dots = Array.from({length: r.meta}, (_, i) =>
+    `<div class="s ${i < r.sellos ? 'on' : ''} ${nuevoSello && i === r.sellos - 1 ? 'new' : ''}">${i < r.sellos ? '✂' : i + 1}</div>`).join('');
+  const falta = r.meta - r.sellos;
+  const msg = r.canje ? '🎉 ¡Corte gratis canjeado! Tu tarjeta empieza de nuevo.'
+    : r.premio ? '🎁 ¡Tarjeta completa! Tu próximo corte es GRATIS.'
+    : `Te ${falta === 1 ? 'falta 1 corte' : 'faltan ' + falta + ' cortes'} para tu corte gratis.`;
+  return `<h2>${esc(r.nombre)}</h2><p class="m">${r.sellos} de ${r.meta} sellos</p>
+    <div class="stamps">${dots}</div><div class="${r.canje || r.premio ? 'win' : 'm'}">${msg}</div>`;
+}
+
+async function clienteView(code) {
+  const i = await api('info_qr', {p_codigo: code}).catch(() => null);
+  if (!i || !i.valido) {
+    app.innerHTML = shell(`<h2>Este QR ya no sirve</h2><p class="m">${i?.usado ? 'Ya fue usado.' : 'Venció o no existe.'} Pide uno nuevo a tu barbero.</p>`);
+    return;
+  }
+  const tel = localStorage.getItem('bk_tel') || '';
+  app.innerHTML = shell(`<h2>Recibe tu sello</h2>
+    <form id="f"><label>Tu teléfono<input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="9999-9999" value="${esc(tel)}" required></label>
+    <label id="nl" ${tel ? 'hidden' : ''}>Tu nombre <small>(solo la primera vez)</small><input id="nom" autocomplete="name" placeholder="Ej: Carlos Pérez"></label>
+    <button class="b">Recibir sello ✂</button><p class="err" id="err"></p></form>`);
+  $('#f').onsubmit = async ev => {
+    ev.preventDefault(); $('#err').textContent = '';
+    try {
+      const r = await api('registrar_sello', {p_codigo: code, p_telefono: $('#tel').value, p_nombre: $('#nom').value || null});
+      if (r.nuevo) { $('#nl').hidden = false; $('#nom').focus(); $('#err').textContent = 'Es tu primera vez: escribe tu nombre para crear tu tarjeta.'; return; }
+      localStorage.setItem('bk_tel', $('#tel').value);
+      app.innerHTML = shell(tarjeta(r, !r.canje));
+    } catch (e) { $('#err').textContent = e.message; }
+  };
+}
+
+async function miTarjeta() {
+  const draw = async tel => {
+    const r = await api('ver_tarjeta', {p_telefono: tel}).catch(() => null);
+    if (!r) { $('#err').textContent = 'No encontramos ese teléfono. Escanea el QR en tu próximo corte.'; return; }
+    localStorage.setItem('bk_tel', tel);
+    app.innerHTML = shell(tarjeta(r, false));
+  };
+  app.innerHTML = shell(`<h2>Mi tarjeta</h2><form id="f"><label>Tu teléfono<input id="tel" type="tel" inputmode="tel" value="${esc(localStorage.getItem('bk_tel') || '')}" required></label>
+    <button class="b">Ver mi tarjeta</button><p class="err" id="err"></p></form>`);
+  $('#f').onsubmit = e => { e.preventDefault(); draw($('#tel').value); };
+  if ($('#tel').value) draw($('#tel').value);
+}
+
+/* ---------------- LOGIN ---------------- */
+function loginView() {
+  app.innerHTML = shell(`<h2>Entrar</h2><form id="f"><label>Usuario<input id="u" autocomplete="username" autocapitalize="none" required></label>
+    <label>PIN<input id="p" type="password" autocomplete="current-password" required></label>
+    <button class="b">Entrar</button><p class="err" id="err"></p></form>`);
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    try {
+      S = await api('login', {p_usuario: $('#u').value, p_pin: $('#p').value});
+      localStorage.setItem('bk_s', JSON.stringify(S)); tab = 'qr'; route();
+    } catch (er) { $('#err').textContent = er.message; }
+  };
+}
+
+/* ---------------- BARBERO / ADMIN ---------------- */
+function staffView() {
+  clearInterval(T);
+  const adm = S.rol === 'admin';
+  const tabs = [['qr', 'QR de corte'], ['rep', 'Reportes'], ...(adm ? [['cli', 'Clientes'], ['bar', 'Barberos'], ['aj', 'Ajustes']] : [])];
+  app.innerHTML = `<main class="wrap wide"><div class="top"><div class="logo">Barber <b>King</b></div><button class="g" id="out">Salir</button></div>
+    <p class="m">Hola, ${esc(S.nombre)} (${S.rol})</p>
+    <nav>${tabs.map(([k, n]) => `<button class="t ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</nav>
+    <section class="card" id="v"></section></main>`;
+  $('#out').onclick = () => { S = null; localStorage.removeItem('bk_s'); route(); };
+  document.querySelectorAll('.t').forEach(b => b.onclick = () => { tab = b.dataset.t; staffView(); });
+  ({qr: vQR, rep: vRep, cli: vCli, bar: vBar, aj: vAj})[tab]();
+}
+
+function vQR() {
+  $('#v').innerHTML = `<h2>Sello para el cliente</h2><p class="m">Genera el QR al terminar el corte. Dura 3 minutos y sirve una sola vez.</p>
+    <button class="b" id="gen">Generar QR de corte</button><div id="qr"></div>`;
+  $('#gen').onclick = () => run(async () => {
+    const r = await api('generar_qr', {p_token: S.token});
+    const q = qrcode(0, 'M'); q.addData(location.origin + location.pathname + '#/c/' + r.codigo); q.make();
+    $('#qr').innerHTML = `<div class="qrbox">${q.createSvgTag(6, 2)}</div><p id="st"></p>`;
+    const end = new Date(r.expira_en).getTime(); clearInterval(T);
+    const tick = async () => {
+      const st = $('#st'); if (!st) return clearInterval(T);
+      const left = Math.round((end - Date.now()) / 1000);
+      const i = await api('info_qr', {p_codigo: r.codigo}).catch(() => null);
+      if (i?.usado) { st.textContent = '✅ Sello registrado'; clearInterval(T); }
+      else if (left <= 0) { st.textContent = 'QR vencido. Genera otro.'; clearInterval(T); }
+      else st.textContent = `Vence en ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    };
+    tick(); T = setInterval(tick, 2500);
+  });
+}
+
+function vRep() {
+  const hoy = new Date().toLocaleDateString('en-CA');
+  $('#v').innerHTML = `<h2>Reportes</h2><div class="row"><label>Desde<input type="date" id="d1" value="${hoy}"></label>
+    <label>Hasta<input type="date" id="d2" value="${hoy}"></label></div>
+    <button class="b" id="go">Ver reporte</button><div id="res"></div>`;
+  $('#go').onclick = () => run(async () => {
+    const rows = await api('reporte', {p_token: S.token, p_desde: $('#d1').value, p_hasta: $('#d2').value});
+    const f = x => new Date(x).toLocaleString('es-HN', {dateStyle: 'short', timeStyle: 'short'});
+    const por = {}; rows.forEach(r => por[r.barbero] = (por[r.barbero] || 0) + 1);
+    $('#res').innerHTML = `<div class="chips"><span>Escaneos: <b>${rows.length}</b></span><span>Canjes: <b>${rows.filter(r => r.tipo === 'canje').length}</b></span>
+      ${Object.entries(por).map(([k, n]) => `<span>${esc(k)}: <b>${n}</b></span>`).join('')}</div>
+      <div class="tw"><table><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Barbero</th><th>Tipo</th></tr>
+      ${rows.map(r => `<tr><td>${f(r.fecha)}</td><td>${esc(r.cliente)}</td><td>${esc(r.telefono)}</td><td>${esc(r.barbero)}</td><td>${r.tipo === 'canje' ? '🎁 Canje' : 'Sello'}</td></tr>`).join('') || '<tr><td colspan="5" class="m">Sin escaneos en esas fechas.</td></tr>'}</table></div>
+      <button class="g" id="csv">Descargar CSV</button>`;
+    $('#csv').onclick = () => {
+      const q = x => `"${String(x).replace(/"/g, '""')}"`;
+      const csv = ['Fecha,Cliente,Telefono,Barbero,Tipo', ...rows.map(r => [f(r.fecha), r.cliente, r.telefono, r.barbero, r.tipo].map(q).join(','))].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv'}));
+      a.download = `reporte-barber-king-${$('#d1').value}_${$('#d2').value}.csv`; a.click();
+    };
+  });
+  $('#go').click();
+}
+
+function vCli() {
+  $('#v').innerHTML = `<h2>Clientes</h2><label>Buscar<input id="q" placeholder="Nombre o teléfono"></label><div id="res" class="tw"></div>`;
+  run(async () => {
+    const all = await api('listar_clientes', {p_token: S.token});
+    const draw = () => {
+      const t = $('#q').value.toLowerCase();
+      const rows = all.filter(c => (c.nombre + c.telefono).toLowerCase().includes(t));
+      $('#res').innerHTML = `<p class="m">${rows.length} clientes</p><table><tr><th>Nombre</th><th>Teléfono</th><th>Sellos</th><th>Cortes</th><th>Último corte</th></tr>
+        ${rows.map(c => `<tr><td>${esc(c.nombre)}</td><td>${esc(c.telefono)}</td><td>${c.sellos}</td><td>${c.cortes}</td><td>${c.ultimo ? new Date(c.ultimo).toLocaleDateString('es-HN') : '-'}</td></tr>`).join('')}</table>`;
+    };
+    $('#q').oninput = draw; draw();
+  });
+}
+
+function vBar() {
+  $('#v').innerHTML = `<h2>Barberos</h2><form id="f"><div class="row"><label>Nombre<input id="n" required></label><label>Usuario<input id="u" autocapitalize="none" required></label></div>
+    <label>PIN (mínimo 4)<input id="p" required minlength="4"></label><button class="b">Crear barbero</button></form><div id="lst" style="margin-top:18px"></div>`;
+  const load = () => run(async () => {
+    const l = await api('listar_barberos', {p_token: S.token});
+    $('#lst').innerHTML = l.map(b => `<div class="bar"><div><b>${esc(b.nombre)}</b> <span class="m">@${esc(b.usuario)} · ${b.cortes} cortes</span></div>
+      <button class="g" data-id="${b.id}" data-a="${b.activo}">${b.activo ? 'Desactivar' : 'Activar'}</button></div>`).join('') || '<p class="m">Aún no hay barberos. Crea el primero arriba.</p>';
+    document.querySelectorAll('#lst button').forEach(x => x.onclick = () => run(async () => {
+      await api('estado_barbero', {p_token: S.token, p_id: x.dataset.id, p_activo: x.dataset.a !== 'true'}); load();
+    }));
+  });
+  $('#f').onsubmit = e => { e.preventDefault(); run(async () => {
+    await api('crear_barbero', {p_token: S.token, p_nombre: $('#n').value, p_usuario: $('#u').value, p_pin: $('#p').value});
+    $('#f').reset(); load();
+  }); };
+  load();
+}
+
+function vAj() {
+  $('#v').innerHTML = `<h2>Ajustes</h2><form id="f1"><label>Sellos para el corte gratis<input id="meta" type="number" min="2" max="50" required></label><button class="b">Guardar meta</button></form>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><form id="f2"><label>Cambiar mi PIN<input id="pin" type="password" minlength="4" required></label><button class="b">Cambiar PIN</button></form>`;
+  run(async () => { $('#meta').value = (await api('get_config')).meta; });
+  $('#f1').onsubmit = e => { e.preventDefault(); run(async () => { await api('set_meta', {p_token: S.token, p_meta: +$('#meta').value}); alert('Meta guardada'); }); };
+  $('#f2').onsubmit = e => { e.preventDefault(); run(async () => { await api('cambiar_pin', {p_token: S.token, p_nuevo: $('#pin').value}); $('#f2').reset(); alert('PIN cambiado'); }); };
+}
+
+route();
+</script>
+</body>
+</html>
