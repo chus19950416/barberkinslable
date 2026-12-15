@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barber King · Tarjeta de fidelidad</title>
+<title>Barberkins · Tarjeta de fidelidad</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <style>
@@ -83,7 +83,7 @@ const run = async f => {
     alert(e.message);
   }
 };
-const shell = inner => `<main class="wrap"><div class="logo">Barber <b>King</b></div><section class="card">${inner}</section></main>`;
+const shell = inner => `<main class="wrap"><div class="logo">Barber<b>kins</b></div><section class="card">${inner}</section></main>`;
 
 function route() {
   clearInterval(T);
@@ -175,7 +175,7 @@ function staffView() {
   clearInterval(T);
   const adm = S.rol === 'admin';
   const tabs = [['qr', 'QR de corte'], ['rep', 'Reportes'], ...(adm ? [['cli', 'Clientes'], ['bar', 'Barberos'], ['aj', 'Ajustes']] : [])];
-  app.innerHTML = `<main class="wrap wide"><div class="top"><div class="logo">Barber <b>King</b></div><button class="g" id="out">Salir</button></div>
+  app.innerHTML = `<main class="wrap wide"><div class="top"><div class="logo">Barber<b>kins</b></div><button class="g" id="out">Salir</button></div>
     <p class="m">Hola, ${esc(S.nombre)} (${S.rol})</p>
     <nav>${tabs.map(([k, n]) => `<button class="t ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</nav>
     <section class="card" id="v"></section></main>`;
@@ -232,7 +232,7 @@ function vRep() {
       const csv = ['Fecha,Cliente,Telefono,Barbero,Tipo', ...rows.map(r => [f(r.fecha), r.cliente, r.telefono, r.barbero, r.tipo].map(q).join(','))].join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv'}));
-      a.download = `reporte-barber-king-${$('#d1').value}_${$('#d2').value}.csv`; a.click();
+      a.download = `reporte-barberkins-${$('#d1').value}_${$('#d2').value}.csv`; a.click();
     };
   });
   $('#go').click();
