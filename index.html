@@ -257,11 +257,18 @@ function vBar() {
     <label>PIN (mínimo 4)<input id="p" required minlength="4"></label><button class="b">Crear barbero</button></form><div id="lst" style="margin-top:18px"></div>`;
   const load = () => run(async () => {
     const l = await api('listar_barberos', {p_token: S.token});
-    $('#lst').innerHTML = l.map(b => `<div class="bar"><div><b>${esc(b.nombre)}</b> <span class="m">@${esc(b.usuario)} · ${b.cortes} cortes</span></div>
-      <button class="g" data-id="${b.id}" data-a="${b.activo}">${b.activo ? 'Desactivar' : 'Activar'}</button></div>`).join('') || '<p class="m">Aún no hay barberos. Crea el primero arriba.</p>';
-    document.querySelectorAll('#lst button').forEach(x => x.onclick = () => run(async () => {
+    $('#lst').innerHTML = l.map(b => `<div class="bar"><div><b>${esc(b.nombre)}</b> <span class="m">@${esc(b.usuario)} · ${b.cortes} cortes${b.activo ? '' : ' · desactivado'}</span></div>
+      <div style="display:flex;gap:8px"><button class="g" data-ed="${b.id}" data-n="${esc(b.nombre)}">Editar</button>
+      <button class="g" data-id="${b.id}" data-a="${b.activo}">${b.activo ? 'Desactivar' : 'Activar'}</button></div></div>`).join('') || '<p class="m">Aún no hay barberos. Crea el primero arriba.</p>';
+    document.querySelectorAll('#lst button[data-id]').forEach(x => x.onclick = () => run(async () => {
       await api('estado_barbero', {p_token: S.token, p_id: x.dataset.id, p_activo: x.dataset.a !== 'true'}); load();
     }));
+    document.querySelectorAll('#lst button[data-ed]').forEach(x => x.onclick = () => {
+      const n = prompt('Nuevo nombre del barbero:', x.dataset.n);
+      if (n && n.trim() && n.trim() !== x.dataset.n) run(async () => {
+        await api('editar_barbero', {p_token: S.token, p_id: x.dataset.ed, p_nombre: n}); load();
+      });
+    });
   });
   $('#f').onsubmit = e => { e.preventDefault(); run(async () => {
     await api('crear_barbero', {p_token: S.token, p_nombre: $('#n').value, p_usuario: $('#u').value, p_pin: $('#p').value});
