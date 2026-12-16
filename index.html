@@ -14,6 +14,12 @@ body::before{content:"";display:block;height:10px;background:repeating-linear-gr
 [hidden]{display:none!important}
 a{color:var(--paper)}
 button:disabled{opacity:.4;cursor:default}
+.svc{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+.svc label{position:relative;margin:0;display:block}
+.svc input{position:absolute;opacity:0;width:1px;height:1px;padding:0;border:0}
+.svc span{display:grid;place-items:center;text-align:center;min-height:64px;padding:10px 6px;border:2px solid var(--line);border-radius:10px;cursor:pointer;font-weight:700}
+.svc input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
+.svc input:focus-visible+span{outline:3px solid #6f9bff;outline-offset:1px}
 .wrap{max-width:460px;margin:0 auto;padding:22px 16px 48px}
 .wrap.wide{max-width:900px}
 .logo{font:32px/1 Anton,Impact,sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:6px 0 18px}
@@ -191,16 +197,25 @@ function vQR() {
   $('#v').innerHTML = `<h2>Sello para el cliente</h2><p class="m">Genera el QR al terminar el corte. Dura 3 minutos y sirve una sola vez.</p>
     <label ${local || saved() ? '' : 'hidden'}>Dirección de la app para el celular <small>${local ? '(estás en local: escribe la IP de tu PC, ej. http://192.168.1.25:8000)' : '(opcional)'}</small>
     <input id="base" inputmode="url" autocapitalize="none" placeholder="http://192.168.1.25:8000" value="${esc(saved())}"></label>
+    <p class="m" style="margin-top:16px">¿Qué se le hizo al cliente?</p>
+    <div class="svc" role="radiogroup" aria-label="Servicio realizado">
+      <label><input type="radio" name="svc" value="Corte Normal"><span>✂ Corte Normal</span></label>
+      <label><input type="radio" name="svc" value="Barba"><span>🧔 Barba</span></label>
+      <label><input type="radio" name="svc" value="Ciza"><span>✨ Ciza</span></label>
+    </div>
     <button class="b" id="gen">Generar QR de corte</button><div id="qr"></div>`;
   $('#base').oninput = e => localStorage.setItem('bk_base', e.target.value);
   $('#gen').onclick = () => run(async () => {
+    const svc = document.querySelector('input[name=svc]:checked')?.value;
+    if (!svc) throw new Error('Elige primero el servicio que se realizó (Corte Normal, Barba o Ciza).');
     let base = saved() || location.origin + location.pathname;
     if (local && !saved()) throw new Error('Escribe la dirección de tu PC en la red (por ejemplo http://192.168.1.25:8000) para que el celular pueda abrir el QR.');
     if (!/^https?:\/\//.test(base)) base = 'http://' + base;
     if (/\/\/(localhost|127\.)/.test(base)) throw new Error('localhost solo funciona en tu PC. Usa la IP de tu PC en el Wi-Fi (ej. http://192.168.1.25:8000).');
-    const r = await api('generar_qr', {p_token: S.token});
+    const r = await api('generar_qr', {p_token: S.token, p_servicio: svc});
     const q = qrcode(0, 'M'); q.addData(base + '#/c/' + r.codigo); q.make();
-    $('#qr').innerHTML = `<div class="qrbox">${q.createSvgTag(6, 2)}</div><p id="st"></p>`;
+    $('#qr').innerHTML = `<div class="qrbox">${q.createSvgTag(6, 2)}</div><p id="st"></p><p class="m" style="text-align:center">Servicio: ${esc(svc)}</p>`;
+    document.querySelectorAll('input[name=svc]').forEach(i => i.checked = false);
     const end = new Date(r.expira_en).getTime(); clearInterval(T);
     const tick = async () => {
       const st = $('#st'); if (!st) return clearInterval(T);
@@ -223,14 +238,15 @@ function vRep() {
     const rows = await api('reporte', {p_token: S.token, p_desde: $('#d1').value, p_hasta: $('#d2').value});
     const f = x => new Date(x).toLocaleString('es-HN', {dateStyle: 'short', timeStyle: 'short'});
     const por = {}; rows.forEach(r => por[r.barbero] = (por[r.barbero] || 0) + 1);
+    const sv = {}; rows.forEach(r => { const k = r.servicio || 'Sin servicio'; sv[k] = (sv[k] || 0) + 1; });
     $('#res').innerHTML = `<div class="chips"><span>Escaneos: <b>${rows.length}</b></span><span>Canjes: <b>${rows.filter(r => r.tipo === 'canje').length}</b></span>
-      ${Object.entries(por).map(([k, n]) => `<span>${esc(k)}: <b>${n}</b></span>`).join('')}</div>
-      <div class="tw"><table><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Barbero</th><th>Tipo</th></tr>
-      ${rows.map(r => `<tr><td>${f(r.fecha)}</td><td>${esc(r.cliente)}</td><td>${esc(r.telefono)}</td><td>${esc(r.barbero)}</td><td>${r.tipo === 'canje' ? '🎁 Canje' : 'Sello'}</td></tr>`).join('') || '<tr><td colspan="5" class="m">Sin escaneos en esas fechas.</td></tr>'}</table></div>
+      ${Object.entries(por).map(([k, n]) => `<span>${esc(k)}: <b>${n}</b></span>`).join('')}${Object.entries(sv).map(([k, n]) => `<span>🧾 ${esc(k)}: <b>${n}</b></span>`).join('')}</div>
+      <div class="tw"><table><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Barbero</th><th>Servicio</th><th>Tipo</th></tr>
+      ${rows.map(r => `<tr><td>${f(r.fecha)}</td><td>${esc(r.cliente)}</td><td>${esc(r.telefono)}</td><td>${esc(r.barbero)}</td><td>${esc(r.servicio || '-')}</td><td>${r.tipo === 'canje' ? '🎁 Canje' : 'Sello'}</td></tr>`).join('') || '<tr><td colspan="6" class="m">Sin escaneos en esas fechas.</td></tr>'}</table></div>
       <button class="g" id="csv">Descargar CSV</button>`;
     $('#csv').onclick = () => {
       const q = x => `"${String(x).replace(/"/g, '""')}"`;
-      const csv = ['Fecha,Cliente,Telefono,Barbero,Tipo', ...rows.map(r => [f(r.fecha), r.cliente, r.telefono, r.barbero, r.tipo].map(q).join(','))].join('\n');
+      const csv = ['Fecha,Cliente,Telefono,Barbero,Servicio,Tipo', ...rows.map(r => [f(r.fecha), r.cliente, r.telefono, r.barbero, r.servicio || '', r.tipo].map(q).join(','))].join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv'}));
       a.download = `reporte-barberkins-${$('#d1').value}_${$('#d2').value}.csv`; a.click();
