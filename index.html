@@ -82,7 +82,7 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S = null, tab = 'qr', T;
+let S = null, tab = 'qr', T, VIEW = 0;
 try { S = JSON.parse(localStorage.getItem('bk_s')); } catch (e) {}
 
 async function api(fn, args = {}) {
@@ -111,7 +111,7 @@ function appBase() {
 const shell = inner => `<main class="wrap"><div class="logo">Barber<b>kins</b></div><section class="card">${inner}</section></main>`;
 
 function route() {
-  clearInterval(T);
+  clearInterval(T); VIEW++;
   const h = location.hash, m = h.match(/^#\/c\/(\w+)/);
   if (m) return clienteView(m[1]);
   const mb = h.match(/^#\/b\/(\w+)/);
@@ -229,7 +229,7 @@ function loginView() {
 
 /* ---------------- BARBERO / ADMIN ---------------- */
 function staffView() {
-  clearInterval(T);
+  clearInterval(T); VIEW++;
   const adm = S.rol === 'admin';
   const tabs = [['qr', 'QR de corte'], ['rep', 'Reportes'], ...(adm ? [['cli', 'Clientes'], ['bar', 'Barberos'], ['aj', 'Ajustes']] : [])];
   app.innerHTML = `<main class="wrap wide"><div class="top"><div class="logo">Barber<b>kins</b></div><button class="g" id="out">Salir</button></div>
@@ -262,7 +262,9 @@ function vQR() {
     if (local && !saved()) throw new Error('Escribe la dirección de tu PC en la red (por ejemplo http://192.168.1.25:8000) para que el celular pueda abrir el QR.');
     if (!/^https?:\/\//.test(base)) base = 'http://' + base;
     if (/\/\/(localhost|127\.)/.test(base)) throw new Error('localhost solo funciona en tu PC. Usa la IP de tu PC en el Wi-Fi (ej. http://192.168.1.25:8000).');
+    const k = VIEW;
     const r = await api('generar_qr', {p_token: S.token, p_servicio: svc});
+    if (k !== VIEW) return;
     const q = qrcode(0, 'M'); q.addData(base + '#/c/' + r.codigo); q.make();
     $('#qr').innerHTML = `<div class="qrbox">${q.createSvgTag(6, 2)}</div><p id="st"></p><p class="m" style="text-align:center">Servicio: ${esc(svc)}</p>`;
     document.querySelectorAll('input[name=svc]').forEach(i => i.checked = false);
@@ -285,7 +287,9 @@ function vRep() {
     <label>Hasta<input type="date" id="d2" value="${hoy}"></label></div>
     <button class="b" id="go">Ver reporte</button><div id="res"></div>`;
   $('#go').onclick = () => run(async () => {
+    const k = VIEW;
     const rows = await api('reporte', {p_token: S.token, p_desde: $('#d1').value, p_hasta: $('#d2').value});
+    if (k !== VIEW) return;
     const f = x => new Date(x).toLocaleString('es-HN', {dateStyle: 'short', timeStyle: 'short'});
     const por = {}; rows.forEach(r => por[r.barbero] = (por[r.barbero] || 0) + 1);
     const sv = {}; rows.forEach(r => { const k = r.servicio || 'Sin servicio'; sv[k] = (sv[k] || 0) + 1; });
@@ -324,7 +328,7 @@ function vCli() {
       });
     });
   };
-  const load = () => run(async () => { all = await api('listar_clientes', {p_token: S.token}); draw(); });
+  const load = () => run(async () => { const k = VIEW; const r = await api('listar_clientes', {p_token: S.token}); if (k !== VIEW) return; all = r; draw(); });
   $('#q').oninput = draw; load();
 }
 
@@ -333,7 +337,9 @@ function vBar() {
     <label>PIN (mínimo 4)<input id="p" required minlength="4"></label><button class="b">Crear barbero</button></form><div id="qrpanel" style="margin-top:18px"></div><div id="lst" style="margin-top:18px"></div>`;
   const showQR = (id, regen) => run(async () => {
     if (regen && !confirm('¿Generar un QR nuevo? El QR impreso anterior dejará de funcionar.')) return;
+    const k = VIEW;
     const r = await api('qr_barbero', {p_token: S.token, p_id: id, p_regenerar: regen});
+    if (k !== VIEW) return;
     const q = qrcode(0, 'M'); q.addData(appBase() + '#/b/' + r.codigo); q.make();
     $('#qrpanel').innerHTML = `<div class="card" id="qrfijo"><div class="poster"><div class="logo">Barber<b>kins</b></div>
       <h2>Escanea y recibe tu sello</h2><div class="qrbox">${q.createSvgTag(6, 2)}</div><p class="who">Te atiende: <b>${esc(r.nombre)}</b></p></div>
@@ -346,7 +352,9 @@ function vBar() {
     $('#qrfijo').scrollIntoView({behavior: 'smooth'});
   });
   const load = () => run(async () => {
+    const k = VIEW;
     const l = await api('listar_barberos', {p_token: S.token});
+    if (k !== VIEW) return;
     $('#lst').innerHTML = l.map(b => `<div class="bar"><div><b>${esc(b.nombre)}</b> <span class="m">@${esc(b.usuario)} · ${b.cortes} cortes${b.activo ? '' : ' · desactivado'}</span></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="g" data-qr="${b.id}">QR fijo</button><button class="g" data-ed="${b.id}" data-n="${esc(b.nombre)}">Editar</button>
       <button class="g" data-id="${b.id}" data-a="${b.activo}">${b.activo ? 'Desactivar' : 'Activar'}</button></div></div>`).join('') || '<p class="m">Aún no hay barberos. Crea el primero arriba.</p>';
@@ -372,7 +380,7 @@ function vAj() {
   $('#v').innerHTML = `<h2>Ajustes</h2><form id="f1"><label>Sellos para el corte gratis<input id="meta" type="number" min="2" max="50" required></label><button class="b">Guardar meta</button></form>
     <hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><form id="f3"><label>Horas de espera entre sellos de un mismo cliente <small>(protege el QR fijo de escaneos repetidos; 0 = sin límite)</small><input id="esp" type="number" min="0" max="72" required></label><button class="b">Guardar espera</button></form>
     <hr style="border:0;border-top:1px solid var(--line);margin:22px 0"><form id="f2"><label>Cambiar mi PIN<input id="pin" type="password" minlength="4" required></label><button class="b">Cambiar PIN</button></form>`;
-  run(async () => { const c = await api('get_config'); $('#meta').value = c.meta; $('#esp').value = c.espera ?? 6; });
+  run(async () => { const k = VIEW; const c = await api('get_config'); if (k !== VIEW) return; $('#meta').value = c.meta; $('#esp').value = c.espera ?? 6; });
   $('#f3').onsubmit = e => { e.preventDefault(); run(async () => { await api('set_espera', {p_token: S.token, p_horas: +$('#esp').value}); alert('Espera guardada'); }); };
   $('#f1').onsubmit = e => { e.preventDefault(); run(async () => { await api('set_meta', {p_token: S.token, p_meta: +$('#meta').value}); alert('Meta guardada'); }); };
   $('#f2').onsubmit = e => { e.preventDefault(); run(async () => { await api('cambiar_pin', {p_token: S.token, p_nuevo: $('#pin').value}); $('#f2').reset(); alert('PIN cambiado'); }); };
