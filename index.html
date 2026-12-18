@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Barberkins · Tarjeta de fidelidad</title>
+<title>Barberkings · Tarjeta de fidelidad</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <style>
@@ -108,7 +108,7 @@ function appBase() {
   if (/\/\/(localhost|127\.)/.test(b)) throw new Error('localhost solo funciona en tu PC. Usa la IP de tu PC en el Wi-Fi.');
   return b;
 }
-const shell = inner => `<main class="wrap"><div class="logo">Barber<b>kins</b></div><section class="card">${inner}</section></main>`;
+const shell = inner => `<main class="wrap"><div class="logo">Barber<b>kings</b></div><section class="card">${inner}</section></main>`;
 
 function route() {
   clearInterval(T); VIEW++;
@@ -233,7 +233,7 @@ function staffView() {
   clearInterval(T); VIEW++;
   const adm = S.rol === 'admin';
   const tabs = [['qr', 'QR de corte'], ['rep', 'Reportes'], ...(adm ? [['cli', 'Clientes'], ['bar', 'Barberos'], ['aj', 'Ajustes']] : [])];
-  app.innerHTML = `<main class="wrap wide"><div class="top"><div class="logo">Barber<b>kins</b></div><button class="g" id="out">Salir</button></div>
+  app.innerHTML = `<main class="wrap wide"><div class="top"><div class="logo">Barber<b>kings</b></div><button class="g" id="out">Salir</button></div>
     <p class="m">Hola, ${esc(S.nombre)} (${S.rol})</p>
     <nav>${tabs.map(([k, n]) => `<button class="t ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</nav>
     <section class="card" id="v"></section></main>`;
@@ -305,7 +305,7 @@ function vRep() {
       const csv = ['Fecha,Cliente,Telefono,Barbero,Servicio,Tipo', ...rows.map(r => [f(r.fecha), r.cliente, r.telefono, r.barbero, r.servicio || '', r.tipo].map(q).join(','))].join('\n');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], {type: 'text/csv'}));
-      a.download = `reporte-barberkins-${$('#d1').value}_${$('#d2').value}.csv`; a.click();
+      a.download = `reporte-barberkings-${$('#d1').value}_${$('#d2').value}.csv`; a.click();
     };
   });
   $('#go').click();
@@ -343,7 +343,7 @@ function vBar() {
     const r = await api('qr_barbero', {p_token: S.token, p_id: id, p_regenerar: regen});
     if (k !== VIEW) return;
     const q = qrcode(0, 'M'); q.addData(appBase() + '#/b/' + r.codigo); q.make();
-    $('#qrpanel').innerHTML = `<div class="card" id="qrfijo"><div class="poster"><div class="logo">Barber<b>kins</b></div>
+    $('#qrpanel').innerHTML = `<div class="card" id="qrfijo"><div class="poster"><div class="logo">Barber<b>kings</b></div>
       <h2>Escanea y recibe tu sello</h2><div class="qrbox">${q.createSvgTag(6, 2)}</div><p class="who">Te atiende: <b>${esc(r.nombre)}</b></p></div>
       <p class="m">Imprime este QR y pégalo en el puesto de ${esc(r.nombre)}. Los sellos que se escaneen aquí cuentan para ese barbero.</p>
       <div class="row"><button class="b" id="imp">Imprimir</button><button class="g" id="regen">Generar uno nuevo</button></div>
