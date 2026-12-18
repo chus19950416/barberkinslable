@@ -163,19 +163,20 @@ async function barberoView(code) {
   }
   const tel = localStorage.getItem('bk_tel') || '';
   app.innerHTML = shell(`<h2>Recibe tu sello</h2><p class="m">Te atiende: <b>${esc(i.barbero)}</b></p>
-    <form id="f"><p class="m" style="margin-top:14px">¿Qué te hicieron hoy?</p>
-    <div class="svc" role="radiogroup" aria-label="Servicio realizado">
-      <label><input type="radio" name="svc" value="Corte Normal"><span>✂ Corte Normal</span></label>
-      <label><input type="radio" name="svc" value="Barba"><span>🧔 Barba</span></label>
-      <label><input type="radio" name="svc" value="Ciza"><span>✨ Ciza</span></label>
+    <form id="f"><p class="m" style="margin-top:14px">¿Qué te hicieron hoy? <small>(puedes elegir varios)</small></p>
+    <div class="svc" role="group" aria-label="Servicio realizado">
+      <label><input type="checkbox" name="svc" value="Corte Normal"><span>✂ Corte Normal</span></label>
+      <label><input type="checkbox" name="svc" value="Barba"><span>🧔 Barba</span></label>
+      <label><input type="checkbox" name="svc" value="Ciza"><span>✨ Ciza</span></label>
     </div>
     <label>Tu teléfono<input id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="9999-9999" value="${esc(tel)}" required></label>
     <label id="nl" ${tel ? 'hidden' : ''}>Tu nombre <small>(solo la primera vez)</small><input id="nom" autocomplete="name" placeholder="Ej: Carlos Pérez"></label>
     <button class="b">Recibir sello ✂</button><p class="err" id="err"></p></form>`);
   $('#f').onsubmit = async ev => {
     ev.preventDefault(); $('#err').textContent = '';
-    const svc = document.querySelector('input[name=svc]:checked')?.value;
-    if (!svc) { $('#err').textContent = 'Elige qué te hicieron: Corte Normal, Barba o Ciza.'; return; }
+    const sel = [...document.querySelectorAll('input[name=svc]:checked')].map(i => i.value);
+    if (!sel.length) { $('#err').textContent = 'Elige qué te hicieron (uno o varios): Corte Normal, Barba o Ciza.'; return; }
+    const svc = sel.join(' + ');
     try {
       const r = await api('registrar_sello_barbero', {p_codigo: code, p_telefono: $('#tel').value, p_nombre: $('#nom').value || null, p_servicio: svc});
       if (r.nuevo) { $('#nl').hidden = false; $('#nom').focus(); $('#err').textContent = 'Es tu primera vez: escribe tu nombre para crear tu tarjeta.'; return; }
@@ -247,17 +248,18 @@ function vQR() {
   $('#v').innerHTML = `<h2>Sello para el cliente</h2><p class="m">Genera el QR al terminar el corte. Dura 3 minutos y sirve una sola vez.</p>
     <label ${local || saved() ? '' : 'hidden'}>Dirección de la app para el celular <small>${local ? '(estás en local: escribe la IP de tu PC, ej. http://192.168.1.25:8000)' : '(opcional)'}</small>
     <input id="base" inputmode="url" autocapitalize="none" placeholder="http://192.168.1.25:8000" value="${esc(saved())}"></label>
-    <p class="m" style="margin-top:16px">¿Qué se le hizo al cliente?</p>
-    <div class="svc" role="radiogroup" aria-label="Servicio realizado">
-      <label><input type="radio" name="svc" value="Corte Normal"><span>✂ Corte Normal</span></label>
-      <label><input type="radio" name="svc" value="Barba"><span>🧔 Barba</span></label>
-      <label><input type="radio" name="svc" value="Ciza"><span>✨ Ciza</span></label>
+    <p class="m" style="margin-top:16px">¿Qué se le hizo al cliente? <small>(elige uno o varios)</small></p>
+    <div class="svc" role="group" aria-label="Servicio realizado">
+      <label><input type="checkbox" name="svc" value="Corte Normal"><span>✂ Corte Normal</span></label>
+      <label><input type="checkbox" name="svc" value="Barba"><span>🧔 Barba</span></label>
+      <label><input type="checkbox" name="svc" value="Ciza"><span>✨ Ciza</span></label>
     </div>
     <button class="b" id="gen">Generar QR de corte</button><div id="qr"></div>`;
   $('#base').oninput = e => localStorage.setItem('bk_base', e.target.value);
   $('#gen').onclick = () => run(async () => {
-    const svc = document.querySelector('input[name=svc]:checked')?.value;
-    if (!svc) throw new Error('Elige primero el servicio que se realizó (Corte Normal, Barba o Ciza).');
+    const sel = [...document.querySelectorAll('input[name=svc]:checked')].map(i => i.value);
+    if (!sel.length) throw new Error('Elige primero qué se realizó (uno o varios: Corte Normal, Barba, Ciza).');
+    const svc = sel.join(' + ');
     let base = saved() || location.origin + location.pathname;
     if (local && !saved()) throw new Error('Escribe la dirección de tu PC en la red (por ejemplo http://192.168.1.25:8000) para que el celular pueda abrir el QR.');
     if (!/^https?:\/\//.test(base)) base = 'http://' + base;
@@ -292,7 +294,7 @@ function vRep() {
     if (k !== VIEW) return;
     const f = x => new Date(x).toLocaleString('es-HN', {dateStyle: 'short', timeStyle: 'short'});
     const por = {}; rows.forEach(r => por[r.barbero] = (por[r.barbero] || 0) + 1);
-    const sv = {}; rows.forEach(r => { const k = r.servicio || 'Sin servicio'; sv[k] = (sv[k] || 0) + 1; });
+    const sv = {}; rows.forEach(r => (r.servicio || 'Sin servicio').split(' + ').forEach(k => sv[k] = (sv[k] || 0) + 1));
     $('#res').innerHTML = `<div class="chips"><span>Escaneos: <b>${rows.length}</b></span><span>Canjes: <b>${rows.filter(r => r.tipo === 'canje').length}</b></span>
       ${Object.entries(por).map(([k, n]) => `<span>${esc(k)}: <b>${n}</b></span>`).join('')}${Object.entries(sv).map(([k, n]) => `<span>🧾 ${esc(k)}: <b>${n}</b></span>`).join('')}</div>
       <div class="tw"><table><tr><th>Fecha</th><th>Cliente</th><th>Teléfono</th><th>Barbero</th><th>Servicio</th><th>Tipo</th></tr>
